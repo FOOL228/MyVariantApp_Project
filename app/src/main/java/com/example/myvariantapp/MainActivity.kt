@@ -5,31 +5,22 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Card
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.navigation.NavType
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import com.example.myvariantapp.ui.theme.MyVariantAppTheme
 
 class MainActivity : ComponentActivity() {
@@ -38,49 +29,72 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             MyVariantAppTheme {
-                MainScreen()
+                AppNavigation()
             }
         }
     }
 }
 
-// Модель данных (Книга)
+// 1. Модель данных
 data class Book(
+    val id: Int,
     val title: String,
     val author: String,
-    val year: String
+    val year: String,
+    val description: String
 )
 
-// Список книг для теста
+// Тестовый список
 val sampleBooks = listOf(
-    Book("Мастер и Маргарита", "М. Булгаков", "1940"),
-    Book("Преступление и наказание", "Ф. Достоевский", "1866"),
-    Book("Война и мир", "Л. Толстой", "1869"),
-    Book("Три товарища", "Э. М. Ремарк", "1936"),
-    Book("1984", "Дж. Оруэлл", "1949"),
-    Book("Гарри Поттер", "Дж. Роулинг", "1997"),
-    Book("Дюна", "Ф. Герберт", "1965")
+    Book(1, "Мастер и Маргарита", "М. Булгаков", "1940", "Роман о дьяволе, посетившем Москву 1930-х годов."),
+    Book(2, "Преступление и наказание", "Ф. Достоевский", "1866", "История бывшего студента Раскольникова."),
+    Book(3, "Война и мир", "Л. Толстой", "1869", "Эпопея о русском обществе в эпоху войн с Наполеоном."),
+    Book(4, "Три товарища", "Э. М. Ремарк", "1936", "История дружбы и любви на фоне послевоенной Германии."),
+    Book(5, "1984", "Дж. Оруэлл", "1949", "Антиутопия о тоталитарном режиме Большого Брата."),
+    Book(6, "Гарри Поттер", "Дж. Роулинг", "1997", "Мальчик, который выжил, учится в школе магии Хогвартс."),
+    Book(7, "Дюна", "Ф. Герберт", "1965", "Фантастическая сага о пустынной планете Арракис.")
 )
 
+// --- НАВИГАЦИЯ ---
+@Composable
+fun AppNavigation() {
+    val navController = rememberNavController()
+
+    NavHost(navController = navController, startDestination = "list") {
+        composable("list") {
+            MainScreen(
+                onBookClick = { id ->
+                    navController.navigate("details/$id")
+                }
+            )
+        }
+        composable(
+            route = "details/{itemId}",
+            arguments = listOf(navArgument("itemId") { type = NavType.IntType })
+        ) { backStackEntry ->
+            val itemId = backStackEntry.arguments?.getInt("itemId") ?: 0
+            val book = sampleBooks.find { it.id == itemId }
+
+            if (book != null) {
+                DetailScreen(book = book, onBackClick = { navController.popBackStack() })
+            }
+        }
+    }
+}
+
+// --- ПЕРВЫЙ ЭКРАН (СПИСОК) ---
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MainScreen() {
+fun MainScreen(onBookClick: (Int) -> Unit) {
     var searchText by remember { mutableStateOf("") }
     val filteredBooks = sampleBooks.filter { it.title.contains(searchText, ignoreCase = true) }
     val context = LocalContext.current
 
     Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Моя библиотека") }
-            )
-        }
+        topBar = { TopAppBar(title = { Text("Моя библиотека") }) }
     ) { paddingValues ->
         Column(
-            modifier = Modifier
-                .padding(paddingValues)
-                .padding(16.dp)
-                .fillMaxSize()
+            modifier = Modifier.padding(paddingValues).padding(16.dp).fillMaxSize()
         ) {
             OutlinedTextField(
                 value = searchText,
@@ -88,15 +102,13 @@ fun MainScreen() {
                 label = { Text("Поиск по названию...") },
                 modifier = Modifier.fillMaxWidth()
             )
-
             Spacer(modifier = Modifier.height(16.dp))
 
-            LazyColumn(
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(filteredBooks) { book ->
                     BookCard(book) {
-                        Toast.makeText(context, "Выбрана книга: ${book.title}", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, "Открываем: ${book.title}", Toast.LENGTH_SHORT).show()
+                        onBookClick(book.id)
                     }
                 }
             }
@@ -106,24 +118,42 @@ fun MainScreen() {
 
 @Composable
 fun BookCard(book: Book, onClick: () -> Unit) {
-    Card(
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth()
-    ) {
+    Card(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp)) {
-            Text(
-                text = book.title,
-                fontSize = 18.sp,
-                style = MaterialTheme.typography.titleMedium
+            Text(text = book.title, fontSize = 18.sp, style = MaterialTheme.typography.titleMedium)
+            Text(text = "Автор: ${book.author}", fontSize = 14.sp)
+            Text(text = "Год: ${book.year}", fontSize = 14.sp)
+        }
+    }
+}
+
+// --- ВТОРОЙ ЭКРАН (ДЕТАЛИ) ---
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun DetailScreen(book: Book, onBackClick: () -> Unit) {
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Детали") },
+                navigationIcon = {
+                    IconButton(onClick = onBackClick) {
+                        Icon(Icons.Filled.ArrowBack, contentDescription = "Назад")
+                    }
+                }
             )
-            Text(
-                text = "Автор: ${book.author}",
-                fontSize = 14.sp
-            )
-            Text(
-                text = "Год: ${book.year}",
-                fontSize = 14.sp
-            )
+        }
+    ) { paddingValues ->
+        Column(
+            modifier = Modifier.padding(paddingValues).padding(16.dp).fillMaxSize()
+        ) {
+            Text(text = book.title, fontSize = 24.sp, style = MaterialTheme.typography.headlineMedium)
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(text = "Автор: ${book.author}", fontSize = 18.sp)
+            Text(text = "Год издания: ${book.year}", fontSize = 18.sp)
+            Spacer(modifier = Modifier.height(24.dp))
+            Text(text = "Описание:", fontSize = 18.sp, style = MaterialTheme.typography.titleMedium)
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(text = book.description, fontSize = 16.sp)
         }
     }
 }
