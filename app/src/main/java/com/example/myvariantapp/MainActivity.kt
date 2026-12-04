@@ -22,6 +22,8 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.example.myvariantapp.ui.theme.MyVariantAppTheme
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -85,9 +87,12 @@ fun AppNavigation() {
 // --- ПЕРВЫЙ ЭКРАН (СПИСОК) ---
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MainScreen(onBookClick: (Int) -> Unit) {
-    var searchText by remember { mutableStateOf("") }
-    val filteredBooks = sampleBooks.filter { it.title.contains(searchText, ignoreCase = true) }
+fun MainScreen(
+    onBookClick: (Int) -> Unit,
+    viewModel: ListViewModel = viewModel() // Получаем ViewModel
+) {
+    // Подписываемся на состояние
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
     Scaffold(
@@ -96,16 +101,18 @@ fun MainScreen(onBookClick: (Int) -> Unit) {
         Column(
             modifier = Modifier.padding(paddingValues).padding(16.dp).fillMaxSize()
         ) {
+            // Поле поиска теперь берет данные из ViewModel
             OutlinedTextField(
-                value = searchText,
-                onValueChange = { searchText = it },
+                value = uiState.searchQuery,
+                onValueChange = { viewModel.onSearchQueryChange(it) },
                 label = { Text("Поиск по названию...") },
                 modifier = Modifier.fillMaxWidth()
             )
             Spacer(modifier = Modifier.height(16.dp))
 
+            // Список тоже берет данные из ViewModel
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(filteredBooks) { book ->
+                items(uiState.books) { book ->
                     BookCard(book) {
                         Toast.makeText(context, "Открываем: ${book.title}", Toast.LENGTH_SHORT).show()
                         onBookClick(book.id)
